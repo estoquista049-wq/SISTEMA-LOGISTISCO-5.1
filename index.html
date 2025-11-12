@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Código Estoque 5.0 – Sistema Logístico</title>
+  <style>
+    :root{--bg:#ffffff;--muted:#64748b;--accent:#1d4ed8}
+    body{font-family:Inter,Arial, sans-serif;background:var(--bg);color:#0f172a;margin:0;padding:20px}
+    .wrap{max-width:1100px;margin:0 auto}
+    header{display:flex;align-items:center;justify-content:space-between}
+    h1{margin:0;font-size:20px}
+    .grid{display:grid;grid-template-columns:1fr 420px;gap:16px;margin-top:16px}
+    .card{background:#fff;border:1px solid #e6e9ef;padding:14px;border-radius:8px}
+    label{display:block;font-size:13px;color:var(--muted);margin-top:8px}
+    input[type="text"], input[type="number"], input[type="date"], select{width:100%;padding:8px;border:1px solid #e6e9ef;border-radius:6px;margin-top:6px}
+    button{background:var(--accent);color:white;padding:8px 10px;border:none;border-radius:6px;cursor:pointer}
+    button.ghost{background:#eef2ff;color:var(--accent);border:1px solid #e6e9ef}
+    table{width:100%;border-collapse:collapse;margin-top:8px}
+    th,td{padding:8px;border-bottom:1px solid #f1f5f9;text-align:left}
+    .muted{color:var(--muted);font-size:13px}
+    .flex{display:flex;gap:8px;align-items:center}
+    .notice{background:#fef3c7;color:#92400e;padding:8px;border-radius:6px;margin-top:8px}
+    footer{margin-top:18px;color:var(--muted);font-size:13px}
+    @media(max-width:920px){ .grid{grid-template-columns:1fr} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Código Estoque 5.0 – Sistema Logístico</h1>
+      <div class="flex">
+        <button id="btnExport" class="ghost">Exportar CSV</button>
+        <button id="btnClear" class="ghost">Configurações</button>
+      </div>
+    </header>
+
+    <div class="grid">
+      <div>
+        <div class="card">
+          <h3>1) Cadastrar produto</h3>
+          <div class="muted">SKU (único), nome, preço unitário e quantidade inicial</div>
+          <label>SKU</label><input id="p_sku" type="text" />
+          <label>Nome</label><input id="p_nome" type="text" />
+          <label>Preço unitário (R$) — aceita vírgula ou ponto</label><input id="p_preco" type="text" placeholder="ex: 12,50" />
+          <label>Quantidade inicial</label><input id="p_qtd" type="number" min="0" value="0" />
+          <div style="margin-top:10px" class="flex">
+            <button id="btnAddProd">Salvar produto</button>
+            <button id="btnResetForm" class="ghost">Limpar</button>
+          </div>
+          <div id="msgProd" class="muted"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>2) Registrar movimentação</h3>
+          <div class="muted">Informe o SKU do produto, tipo (entrada/saída), quantidade e data</div>
+          <label>SKU</label><input id="m_sku" type="text" />
+          <label>Tipo</label>
+          <select id="m_tipo">
+            <option value="entrada">Entrada</option>
+            <option value="saida">Saída</option>
+          </select>
+          <label>Quantidade</label><input id="m_qtd" type="number" min="1" value="1" />
+          <label>Data</label><input id="m_data" type="date" />
+          <label>Valor unitário (opcional — usa preço do produto se vazio)</label><input id="m_valor" type="text" placeholder="ex: 12,50" />
+          <div style="margin-top:10px" class="flex">
+            <button id="btnAddMov">Registrar</button>
+            <button id="btnClearMov" class="ghost">Limpar</button>
+          </div>
+          <div id="msgMov" class="muted"></div>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>3) Indicadores & Previsão</h3>
+          <div class="muted">Escolha produto (SKU), meses para média móvel, tempo de reposição (dias) e lote (ex: 70% ou 10)</div>
+          <label>SKU</label><input id="i_sku" type="text" />
+          <label>Meses para média móvel (ex: 3)</label><input id="i_meses" type="number" min="1" value="3" />
+          <label>Tempo de reposição (dias)</label><input id="i_tempo" type="number" min="1" value="7" />
+          <label>Lote de reposição (ex: 70% ou 10)</label><input id="i_lote" type="text" value="70%" />
+          <div style="margin-top:10px" class="flex">
+            <button id="btnCalc">Calcular indicadores</button>
+            <button id="btnPreview" class="ghost">Prever demanda</button>
+          </div>
+          <div id="results" style="margin-top:10px"></div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <h3>Produtos cadastrados</h3>
+          <div class="muted">Clique no SKU para preencher (rápido)</div>
+          <table id="tblProdutos"><thead><tr><th>SKU</th><th>Nome</th><th>Preço R$</th><th>Qtd</th></tr></thead><tbody></tbody></table>
+        </div>
+
+        <div class="card" style="margin-top:12px">
+          <h3>Movimentações (histórico)</h3>
+          <div class="muted">Filtre por SKU no campo acima para ver por item</div>
+          <table id="tblMovs"><thead><tr><th>Data</th><th>SKU</th><th>Tipo</th><th>Qtd</th><th>Valor total R$</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+    </div>
+
+    <footer class="muted">Dados salvos localmente no navegador (localStorage). Para limpar dados use o botão Configurações.</footer>
+  </div>
+
+<script>
+/* Utilities */
+function parseNumberFlexible(s){
+  if(s === null || s === undefined) return 0;
+  if(typeof s === 'number') return s;
+  s = String(s).trim().replace(',', '.');
+  let v = parseFloat(s);
+  return isNaN(v) ? 0 : v;
+}
+function fmtCurrency(v){
+  return Number(v).toFixed(2).replace('.', ',');
+}
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,8); }
+
+/* Storage keys */
+const KEY_PRODS = 'ce5_prods_v1';
+const KEY_MOVS  = 'ce5_movs_v1';
+
+/* State */
+let prods = JSON.parse(localStorage.getItem(KEY_PRODS) || '[]');
+let movs  = JSON.parse(localStorage.getItem(KEY_MOVS) || '[]');
+
+function saveState(){ localStorage.setItem(KEY_PRODS, JSON.stringify(prods)); localStorage.setItem(KEY_MOVS, JSON.stringify(movs)); }
+
+/* DOM refs */
+const el = id => document.getElementById(id);
+const tblProdutosBody = document.querySelector('#tblProdutos tbody');
+const tblMovsBody = document.querySelector('#tblMovs tbody');
+const msgProd = el('msgProd');
+const msgMov = el('msgMov');
+const resultsBox = el('results');
+
+/* Render */
+function renderProducts(){
+  tblProdutosBody.innerHTML = '';
+  prods.forEach(p=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td><a href="#" class="sku-link" data-sku="${p.sku}">${p.sku}</a></td>
+                    <td>${p.nome}</td>
+                    <td>R$ ${fmtCurrency(p.preco)}</td>
+                    <td>${p.qtd}</td>`;
+    tblProdutosBody.appendChild(tr);
+  });
+  document.querySelectorAll('.sku-link').forEach(a=>{
+    a.addEventListener('click', (ev)=>{
+      ev.preventDefault();
+      const s = a.dataset.sku;
+      el('m_sku').value = s; el('i_sku').value = s; el('p_sku').value = s;
+    });
+  });
+}
+function renderMovs(filterSKU){
+  tblMovsBody.innerHTML = '';
+  const arr = movs.slice().sort((a,b)=> new Date(b.data) - new Date(a.data));
+  arr.forEach(m=>{
+    if(filterSKU && filterSKU.trim() !== '' && m.sku !== filterSKU) return;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${m.data}</td><td>${m.sku}</td><td>${m.tipo}</td><td>${m.qtd}</td><td>R$ ${fmtCurrency(m.valorTotal)}</td>`;
+    tblMovsBody.appendChild(tr);
+  });
+}
+
+/* Actions */
+el('btnAddProd').addEventListener('click', ()=>{
+  const sku = el('p_sku').value.trim();
+  const nome = el('p_nome').value.trim();
+  const preco = parseNumberFlexible(el('p_preco').value);
+  const qtd = Math.max(0, parseInt(el('p_qtd').value) || 0);
+  if(!sku || !nome){ msgProd.textContent = 'SKU e Nome são obrigatórios.'; return; }
+  if(prods.find(x=>x.sku === sku)){ msgProd.textContent = 'SKU já cadastrado. Use outro ou edite.'; return; }
+  prods.push({ sku, nome, preco, qtd });
+  saveState(); renderProducts(); renderMovs(); msgProd.textContent = 'Produto cadastrado com sucesso.';
+  setTimeout(()=>msgProd.textContent='',2000);
+  el('p_nome').value=''; el('p_preco').value=''; el('p_qtd').value=0;
+});
+el('btnResetForm').addEventListener('click', ()=>{ el('p_sku').value=''; el('p_nome').value=''; el('p_preco').value=''; el('p_qtd').value=0; msgProd.textContent=''; });
+
+el('btnAddMov').addEventListener('click', ()=>{
+  const sku = el('m_sku').value.trim();
+  const tipo = el('m_tipo').value;
+  const qtd = Math.max(0, parseInt(el('m_qtd').value) || 0);
+  const data = el('m_data').value || (new Date()).toISOString().slice(0,10);
+  const valorUnit = el('m_valor').value.trim();
+  if(!sku){ msgMov.textContent = 'SKU obrigatório.'; return; }
+  const prod = prods.find(x=>x.sku === sku);
+  if(!prod){ msgMov.textContent = 'Produto não encontrado. Cadastre antes.'; return; }
+  if(qtd <= 0){ msgMov.textContent = 'Quantidade inválida.'; return; }
+  if(tipo === 'saida' && qtd > prod.qtd){ msgMov.textContent = `Estoque insuficiente. Atual: ${prod.qtd}`; return; }
+  const unit = valorUnit ? parseNumberFlexible(valorUnit) : prod.preco;
+  const total = unit * qtd;
+  if(tipo === 'entrada') prod.qtd += qtd; else prod.qtd -= qtd;
+  const mov = { id: uid(), sku, tipo, qtd, data, valorUnit: unit, valorTotal: total };
+  movs.push(mov); saveState(); renderProducts(); renderMovs(el('i_sku').value.trim()); msgMov.textContent='Movimento registrado.';
+  setTimeout(()=>msgMov.textContent='',2000);
+  el('m_sku').value=''; el('m_qtd').value=1; el('m_data').value=''; el('m_valor').value='';
+});
+
+/* Indicators */
+function calcMediaMovelMensal(sku, meses){
+  meses = Math.max(1, parseInt(meses) || 1);
+  const consumoMensal = Array(12).fill(0);
+  movs.forEach(m=>{ if(m.sku !== sku) return; if(m.tipo !== 'saida') return; const mon = (new Date(m.data)).getMonth(); consumoMensal[mon] += m.qtd; });
+  const hoje = new Date(); let soma = 0, cont = 0; let cur = hoje.getMonth();
+  for(let k=0;k<meses;k++){ const idx = (cur - k + 12) % 12; soma += consumoMensal[idx]; cont++; }
+  return cont ? (soma / cont) : 0;
+}
+
+el('btnCalc').addEventListener('click', ()=>{
+  const sku = el('i_sku').value.trim();
+  const meses = parseInt(el('i_meses').value) || 3;
+  const tempo = parseNumberFlexible(el('i_tempo').value) || 0;
+  const loteStr = el('i_lote').value.trim() || '70%';
+  if(!sku){ resultsBox.innerHTML = '<div class="notice">Informe o SKU para calcular</div>'; return; }
+  const prod = prods.find(x=>x.sku===sku);
+  if(!prod){ resultsBox.innerHTML = '<div class="notice">Produto não encontrado</div>'; return; }
+  const cmm = calcMediaMovelMensal(sku, meses);
+  const cmd = cmm / 30.0;
+  let loteQtd = 0;
+  if(loteStr.includes('%')){ const num = parseNumberFlexible(loteStr.replace('%','')); loteQtd = (num / 100.0) * cmm; } else { loteQtd = parseNumberFlexible(loteStr); }
+  const estoqueMin = cmd * tempo;
+  const estoqueMax = estoqueMin + loteQtd;
+  const pontoPedido = estoqueMin * 2.0;
+  resultsBox.innerHTML = `<div><strong>Resultados para ${prod.nome} (SKU ${prod.sku})</strong></div>
+    <div class="muted">Média móvel mensal (CMM): <strong>${cmm.toFixed(2)}</strong></div>
+    <div class="muted">CMD (CMM ÷ 30): <strong>${cmd.toFixed(2)}</strong></div>
+    <div class="muted">Tempo reposição (dias): <strong>${tempo}</strong></div>
+    <div class="muted">Lote de reposição (un): <strong>${loteQtd.toFixed(2)}</strong></div>
+    <div class="muted">Estoque mínimo: <strong>${estoqueMin.toFixed(2)}</strong></div>
+    <div class="muted">Estoque máximo: <strong>${estoqueMax.toFixed(2)}</strong></div>
+    <div class="muted">Ponto de pedido: <strong>${pontoPedido.toFixed(2)}</strong></div>`;
+});
+
+/* export CSV */
+el('btnExport').addEventListener('click', ()=>{
+  const rows = ['SKU,Nome,Preço,Quantidade'];
+  prods.forEach(p => rows.push(`${p.sku},"${p.nome.replace(/"/g,'""')}",${p.preco.toFixed(2)},${p.qtd}`));
+  const csv = rows.join('\n');
+  const blob = new Blob([csv], {type:'text/csv'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href=url; a.download='produtos.csv'; a.click(); URL.revokeObjectURL(url);
+});
+
+/* clear data */
+el('btnClear').addEventListener('click', ()=>{
+  if(confirm('Abrir opções de configuração?')) {
+    const ok = prompt('Digite CLEAN para apagar todos os dados (produtos e movimentações). Ou digite CANCEL para sair.');
+    if(ok === 'CLEAN'){ prods = []; movs = []; saveState(); renderProducts(); renderMovs(); alert('Dados apagados.'); }
+  }
+});
+
+/* initial render */
+renderProducts(); renderMovs();
+</script>
+</body>
+</html>
